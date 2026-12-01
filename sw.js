@@ -3,7 +3,7 @@
    - 같은 주소(html·manifest·icon)는 캐시해서 인터넷이 없어도 열리게
    - 구글 시트(CSV)·GAS·폰트 같은 외부 요청은 손대지 않고 네트워크로만
    ══════════════════════════════════════════════════════════════ */
-const CACHE_NAME = 'seohyeon-study-v3-pwa-1';
+const CACHE_NAME = 'seohyeon-study-v4-2026-12-01';
 
 /* 설치할 때 미리 담아 둘 파일들 (모두 이 앱 폴더 기준 상대 경로) */
 const PRECACHE_URLS = [

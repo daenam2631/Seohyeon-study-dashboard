@@ -9,6 +9,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="서현 공부 대시보드">
+<meta name="app-version" content="2026-12-01-kst-auto-rollover">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌟</text></svg>">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <title>서현’s 공부 대시보드</title>
@@ -257,6 +258,12 @@
     display:grid;place-items:center;box-shadow:0 5px 12px -12px rgba(163,133,90,.9);
   }
   .cal-nav:disabled{opacity:.35;cursor:default}
+  .cal-today{
+    -webkit-appearance:none;appearance:none;cursor:pointer;display:block;margin:2px auto 8px;
+    font-family:inherit;font-size:11px;font-weight:800;color:#8A6B2C;background:#FFF4CE;
+    border:1.5px solid #F6E7B4;border-radius:999px;padding:5px 12px;
+  }
+  .cal-today[hidden]{display:none}
   .cal-title{flex:1 1 auto;min-width:0;text-align:center}
   .cal-title b{display:block;font-size:14px;font-weight:800;letter-spacing:-.03em;color:#4C4136}
   .cal-title span{display:block;font-size:10.5px;font-weight:800;color:#B07E52;letter-spacing:-.02em;margin-top:1px}
@@ -668,7 +675,7 @@
       <div class="face">🐻</div>
       <div>
         <h1>서현’s <span class="accent">공부 대시보드</span></h1>
-        <p class="hero-date" id="todayLabel">11월 16일 월요일</p>
+        <p class="hero-date" id="todayLabel">오늘</p>
         <p class="hero-sub">스스로 공부하는 힘을 기른다! · 하루 최소 3시간</p>
       </div>
 <div class="hero-actions">
@@ -695,7 +702,7 @@
         <div class="s" id="statPctSub">남은 1,470분</div>
       </div>
       <div class="stat s4">
-        <div class="k">🌟 이번 달 도장</div>
+        <div class="k" id="statMonthKey">🌟 이번 달 도장</div>
         <div class="v" id="statMonth">0<small>개</small></div>
         <div class="s" id="statMonthSub">이 달 기록한 날</div>
       </div>
@@ -791,11 +798,12 @@
       <div class="cal-head">
         <button class="cal-nav" id="calPrev" type="button" aria-label="이전 달">‹</button>
         <div class="cal-title">
-          <b id="calMonth">2026년 11월</b>
+          <b id="calMonth">이번 달</b>
           <span id="calSub">이번 달 도장 총 0개</span>
         </div>
         <button class="cal-nav" id="calNext" type="button" aria-label="다음 달">›</button>
       </div>
+      <button class="cal-today" id="calToday" type="button" hidden>↩ 이번 달 보기</button>
       <div class="cal-dow">
         <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span><span class="sun">일</span>
       </div>
@@ -840,7 +848,7 @@
 
       <div class="mrow" id="rowBase">
         <div class="mrow-top">
-          <span class="nm">🏠 다음 달 기본 용돈</span>
+          <span class="nm" id="baseName">🏠 다음 달 기본 용돈</span>
           <span class="mchip ok" id="baseChip">달성</span>
           <span class="vl">15,000원</span>
         </div>
@@ -869,7 +877,7 @@
         <div class="free-list" id="freeList"></div>
       </div>
       <div class="chart-foot">
-        <span class="chip soft" id="rulesChip">11/18부터 집계</span>
+        <span class="chip soft" id="rulesChip">11/18 규칙부터</span>
         <span class="chip">하루 미완료 = 6,000÷7 차감</span>
       </div>
     </section>
@@ -909,7 +917,7 @@
         <p class="setup-note" id="gasNote">주소를 넣어 두면 타이머를 끝낼 때 시트로 자동 전송을 시도해요. 비워 두면 이 기기에만 저장돼요.</p>
       </details>
     </div>
-    <div style="margin-top:6px;color:#C6B9A8">공부 타이머 필수 루틴 · 영어 · 수학 · 자유공부 · 11/18 시행</div>
+    <div style="margin-top:6px;color:#C6B9A8">공부 타이머 필수 루틴 · 영어 · 수학 · 자유공부 · 11/18 시행 · 오늘·이번 주·이번 달은 한국 시간(KST) 기준으로 매일·매달 자동 갱신</div>
   </footer>
 </div>
 
@@ -966,20 +974,33 @@
   function fmt(n){ return (n===null||n===undefined)?'—':Number(Math.round(n)).toLocaleString('ko-KR'); }
   function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 
+  /* ── 시간대 ─────────────────────────────────────────────
+     ‘오늘·이번 주·이번 달’은 언제나 한국 시간(KST, UTC+9) 기준이에요.
+     기기 시간대가 달라도, 앱을 켜 둔 채 자정이나 1일이 지나도 화면이 스스로 새 날·새 달로 넘어갑니다. */
+  var KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  function kstNow(){
+    /* 이 Date의 getFullYear/getMonth/getDate/getDay/getHours 가 KST 값을 돌려주도록 보정 */
+    var now = new Date();
+    return new Date(now.getTime() + KST_OFFSET_MS + now.getTimezoneOffset() * 60000);
+  }
   function ymd(d){ return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
   function parseYmd(s){
     var m = String(s||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if(!m) return null;
     return new Date(+m[1], (+m[2])-1, +m[3]);
   }
-  function todayYmd(){ return ymd(new Date()); }
+  function todayYmd(){ return ymd(kstNow()); }
   function dayIdx(d){ return (d.getDay() + 6) % 7; }          // 월=0
+  function monthKeyOf(d){ return d.getFullYear() + '-' + pad2(d.getMonth()+1); }
+  function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function currentMonthStart(){ return startOfMonth(kstNow()); }
+  function isCurrentMonth(d){ return !!d && monthKeyOf(d) === monthKeyOf(kstNow()); }
   function todayLabel(){
-    var d = new Date();
+    var d = kstNow();
     return (d.getMonth()+1) + '월 ' + d.getDate() + '일 ' + DOW_LONG[d.getDay()];
   }
   function nowLabel(){
-    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var d = kstNow(), h = d.getHours(), m = d.getMinutes();
     return (h < 12 ? '오전 ' : '오후 ') + (h%12===0?12:h%12) + ':' + pad2(m);
   }
   /* 과목명 → 필수/영어/자유 키. 별칭이 없으면 null */
@@ -1079,7 +1100,7 @@
     todoDay: null,        // 오늘의 할 일에서 고른 요일(0=월)
     lastResult: null
   };
-  state.month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  state.month = currentMonthStart();   /* 처음 열면 언제나 ‘이번 달’ */
 
   /* ══ 시트 파싱 (기존 로직 유지) ═════════════════════════ */
   function parseCSV(text){
@@ -1150,22 +1171,32 @@
 
     var logHeader = -1;
     for(var m=0;m<rows.length;m++){
-      if(String(rows[m][0]||'').trim() === '날짜'){ logHeader = m; break; }
+      var hcells = rows[m].map(function(c){ return String(c||'').trim(); });
+      var hasDoy = hcells.indexOf('요일') >= 0, hasSubj = hcells.indexOf('과목') >= 0;
+      var hasBody = hcells.some(function(c){ return /공부\s*내용/.test(c); });
+      if(hcells[0] === '날짜' || (hasDoy && hasSubj && hasBody)){ logHeader = m; break; }
     }
     if(logHeader >= 0){
-      for(var n=logHeader+2; n<rows.length; n++){
-        var row = rows[n];
-        var date = String(row[0]||'').trim();
-        if(!/^\d{4}-\d{1,2}-\d{1,2}/.test(date)) continue;
-        var mins = num(row[5]);
+      for(var n=logHeader+1; n<rows.length; n++){
+        var row = rows[n] || [];
+        /* 날짜가 들어 있는 칸을 찾고(보통 첫 칸), 그 칸을 기준으로 옆 칸들을 읽어요.
+           시트의 ‘날짜’ 머리글이 지워지거나 열이 하나 밀려도 기록을 잃지 않습니다. */
+        var c0 = -1;
+        for(var q=0; q<Math.min(3, row.length); q++){
+          if(/^\d{4}-\d{1,2}-\d{1,2}/.test(String(row[q]===undefined||row[q]===null?'':row[q]).trim())){ c0 = q; break; }
+        }
+        if(c0 < 0) continue;
+        var cell = function(i){ var v = row[c0+i]; return (v===undefined||v===null) ? '' : String(v).trim(); };
+        var dmm = cell(0).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if(!dmm) continue;
         var rec = {
-          date: date.slice(0,10),
-          start: String(row[2]||'').trim(),
-          subject: String(row[3]||'').trim(),
-          content: String(row[4]||'').trim(),
-          minutes: mins,
-          good: String(row[6]||'').trim(),
-          next: String(row[7]||'').trim()
+          date: dmm[1] + '-' + pad2(+dmm[2]) + '-' + pad2(+dmm[3]),
+          start: cell(2),
+          subject: cell(3),
+          content: cell(4),
+          minutes: num(cell(5)),
+          good: cell(6),
+          next: cell(7)
         };
         if(!rec.content && !rec.good && !rec.next && !rec.minutes) continue;
         out.records.push(rec);
@@ -1290,7 +1321,7 @@
 
   function dayTotal(date){ var d = BYDAY[date]; return d ? d.total : 0; }
   function weekDates(){
-    var t = new Date();
+    var t = kstNow();
     var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - dayIdx(t));
     var arr = [];
     for(var i=0;i<7;i++) arr.push(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+i));
@@ -1316,24 +1347,18 @@
       var key = ymd(new Date(first.getFullYear(), first.getMonth(), d));
       var t = dayTotal(key);
       minutes += t;
-      if(t > 0 || sheetStampOn(key)) count++;
+      if(t > 0) count++;
     }
     return { count:count, minutes:minutes, days:last.getDate() };
   }
-  function sheetStampOn(dateStr){
-    var st = state.sheet.stamps;
-    if(!st) return false;
-    var d = parseYmd(dateStr);
-    if(!d) return false;
-    var wk = weekDates();
-    for(var i=0;i<7;i++){ if(ymd(wk[i]) === dateStr) return !!st[i]; }
-    return false;
-  }
-  function isStamped(dateStr){ return dayTotal(dateStr) > 0 || sheetStampOn(dateStr); }
+  /* 도장은 ‘그날 공부 기록이 있는지’로만 찍어요.
+     시트의 주간 체크박스 줄은 지난 주 체크가 남아 있어 날짜와 어긋나므로(예: 12/1에 지난 화요일 체크)
+     도장·연속일 계산에는 쓰지 않습니다. */
+  function isStamped(dateStr){ return dayTotal(dateStr) > 0; }
   function streakCount(){
-    var n = 0, t = new Date();
+    var n = 0, t = kstNow();
     // 오늘 기록이 없으면 어제부터 센다
-    if(dayTotal(ymd(t)) <= 0 && !sheetStampOn(ymd(t))){
+    if(dayTotal(ymd(t)) <= 0){
       t = new Date(t.getFullYear(), t.getMonth(), t.getDate()-1);
     }
     for(var i=0;i<120;i++){
@@ -1352,38 +1377,9 @@
     });
     return out;
   }
-  function subjectWeekTotals(){
-    var out = { 필수:0, 영어:0, 수학:0, 자유:0 };
-    var localBySubj = { 필수:0, 영어:0, 수학:0, 자유:0 };
-    var wk = weekData();
-    var wkSet = {};
-    wk.forEach(function(w){ wkSet[w.date] = true; });
-    (state.store.logs || []).forEach(function(l){
-      if(!wkSet[l.date]) return;
-      localBySubj[subjOf(l.subject)] += (l.minutes || 0);
-    });
-
-    var sheetAcc = null;
-    if(!DEMO_MODE && state.sheet && state.sheet.source === 'sheet' && (state.sheet.subjects||[]).length){
-      sheetAcc = { 필수:0, 영어:0, 수학:0, 자유:0 };
-      state.sheet.subjects.forEach(function(s){
-        if(s.key) sheetAcc[s.key] = (sheetAcc[s.key] || 0) + (s.accumulated || 0);
-      });
-    }
-
-    if(sheetAcc){
-      var any = 0;
-      SUBJECTS.forEach(function(s){
-        var base = (sheetAcc[s.key] !== undefined && sheetAcc[s.key] !== null) ? sheetAcc[s.key] : 0;
-        out[s.key] = base + (localBySubj[s.key] || 0);
-        any += out[s.key];
-      });
-      /* 시트 합계가 비어 있는데 기록은 있으면 기록으로 계산 */
-      if(any <= 0) return recordWeekBySubject();
-      return out;
-    }
-    return recordWeekBySubject();
-  }
+  /* 이번 주 과목별 누적: 이번 주 날짜의 기록만(시트 + 이 기기, 중복 제거) 더한다.
+     시트 상단의 ‘이번 주 누적’ 칸은 합계 범위가 달라질 수 있어 쓰지 않는다. */
+  function subjectWeekTotals(){ return recordWeekBySubject(); }
   function todaySubjects(){
     var d = BYDAY[todayYmd()] || { 필수:0, 영어:0, 수학:0, 자유:0, total:0 };
     return d;
@@ -1395,8 +1391,8 @@
     var wk = weekTotal();
     var pct = WEEK_GOAL ? Math.round(wk / WEEK_GOAL * 100) : 0;
     var ms = monthStats(state.month);
-    var curMonth = (state.month.getMonth() === new Date().getMonth() && state.month.getFullYear() === new Date().getFullYear());
-    var mCount = curMonth ? monthStats(new Date(new Date().getFullYear(), new Date().getMonth(), 1)).count : ms.count;
+    var cur = isCurrentMonth(state.month);
+    var moLabel = (state.month.getMonth()+1) + '월';
 
     $('statToday').innerHTML = fmt(todayTot) + '<small>분</small>';
     $('statTodaySub').textContent = todayTot>=210 ? '목표 달성! 🎉' : ('남은 ' + fmt(Math.max(0,210-todayTot)) + '분');
@@ -1404,8 +1400,9 @@
     $('statWeekSub').textContent = '목표 1,470분';
     $('statPct').innerHTML = fmt(pct) + '<small>%</small>';
     $('statPctSub').textContent = '남은 ' + fmt(Math.max(0, WEEK_GOAL - wk)) + '분';
-    $('statMonth').innerHTML = fmt(mCount) + '<small>개</small>';
-    $('statMonthSub').textContent = (new Date().getMonth()+1) + '월 기록한 날';
+    $('statMonth').innerHTML = fmt(ms.count) + '<small>개</small>';
+    if($('statMonthKey')) $('statMonthKey').textContent = '🌟 ' + (cur ? '이번 달' : moLabel) + ' 도장';
+    $('statMonthSub').textContent = moLabel + ' 기록한 날' + (cur ? '' : ' · 지난 기록');
 
     $('todayLabel').textContent = todayLabel();
   }
@@ -1414,7 +1411,7 @@
   function renderStamps(){
     var box = $('stamps');
     var wk = weekData();
-    var todayI = dayIdx(new Date());
+    var todayI = dayIdx(kstNow());
     box.innerHTML = '';
     wk.forEach(function(w, i){
       var on = isStamped(w.date);
@@ -1448,10 +1445,9 @@
     var lead = dayIdx(first);
     var days = new Date(y, mo+1, 0).getDate();
     var prevDays = new Date(y, mo, 0).getDate();
-    var t = new Date();
-    var now = (t.getFullYear()===y && t.getMonth()===mo);
+    var now = isCurrentMonth(m);
 
-    $('calMonth').textContent = y + '년 ' + (mo+1) + '월';
+    $('calMonth').textContent = y + '년 ' + (mo+1) + '월' + (now ? ' · 이번 달' : '');
     var st = monthStats(m);
     $('calSub').textContent = (now ? '이번 달' : (mo+1) + '월') + ' 도장 총 ' + st.count + '개 · 공부 ' + fmt(st.minutes) + '분';
     $('calCount').textContent = (now ? '이번 달' : (mo+1) + '월') + ' 도장 ' + st.count + '개';
@@ -1489,9 +1485,11 @@
     $('calTodayChip').textContent = '오늘 · ' + fmt(todayTot) + '분';
     $('calWeekChip').textContent = '이번 주 ' + fmt(weekTotal()) + '분';
 
-    var tm = new Date();
+    var tm = kstNow();
     $('calPrev').disabled = false;
     $('calNext').disabled = (y > tm.getFullYear()) || (y === tm.getFullYear() && mo >= tm.getMonth());
+    var backBtn = $('calToday');
+    if(backBtn) backBtn.hidden = now;
   }
 
   /* ══ 렌더: 주간 그래프 (순수 JS/SVG) ═══════════════════ */
@@ -1956,9 +1954,8 @@
   /* 새 규칙을 적용한 날(2026-11-18). 이 날 이전 날은 기본 용돈·주간 용돈 채점에서 뺀다. */
   var RULES_START = '2026-11-18';
 
-  function todayDate(){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function todayDate(){ var d = kstNow(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
   function sameDay(a,b){ return ymd(a) === ymd(b); }
-  function monthKeyOf(d){ return d.getFullYear() + '-' + pad2(d.getMonth()+1); }
   function todoStore(){
     var s = state.store;
     if(!s.todo || typeof s.todo !== 'object') s.todo = { checks:{}, free:[], chances:{} };
@@ -2020,9 +2017,9 @@
   }
   /* ── 다음 달 기본 용돈: 이번 달 매일 필수 루틴(평일 4개 · 주말 말해보카) + 엄마 허락 찬스 ── */
   function baseMoneyStatus(){
-    var now = new Date(), td = todayDate();
+    var now = kstNow(), td = todayDate();
     var passed = [];
-    var start = new Date(now.getFullYear(), now.getMonth(), 1);
+    var start = currentMonthStart();
     var rs = parseYmd(RULES_START);
     if(rs && rs > start) start = rs;
     var d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
@@ -2069,7 +2066,7 @@
   /* ── 렌더: 오늘의 할 일 ── */
   function renderTodo(){
     var wk = weekDates();
-    if(state.todoDay === null || state.todoDay === undefined) state.todoDay = dayIdx(new Date());
+    if(state.todoDay === null || state.todoDay === undefined) state.todoDay = dayIdx(kstNow());
     var sel = clamp(state.todoDay, 0, 6);
     state.todoDay = sel;
     var date = ymd(wk[sel]);
@@ -2161,11 +2158,14 @@
     var free = weekFreeTotals();
     var baseAmt = base.empty ? BASE_MONEY : (base.ok ? BASE_MONEY : 0);
     var total = baseAmt + week.amount;   /* + 자유 공부 보상은 금액을 정하지 않고 엄마와 합의 */
+    var thisM = kstNow().getMonth() + 1;
+    var nextM = (thisM % 12) + 1;
 
     $('moneyTotal').textContent = fmt(total) + '원';
     $('moneyBreak').innerHTML = '기본 ' + fmt(baseAmt) + '<br>+ 이번 주 ' + fmt(week.amount);
     $('moneyBadge').textContent = '이번 주 +' + fmt(week.amount) + '원';
-    $('rulesChip').textContent = RULES_START.slice(5).replace('-','/') + '부터 집계';
+    if($('baseName')) $('baseName').textContent = '🏠 ' + nextM + '월 기본 용돈 (' + thisM + '월 채점)';
+    $('rulesChip').textContent = RULES_START.slice(5).replace('-','/') + ' 규칙부터 채점';
 
     var chip = $('baseChip');
     if(base.empty){
@@ -2179,7 +2179,7 @@
       ? (RULES_START.slice(5).replace('-','/') + '부터 채점이 시작돼요 · 매일 필수 루틴(평일 4개·주말 말해보카)을 다 채우면 달성!')
       : (base.empty
         ? '첫 체크가 쌓이면 채점이 시작돼요 · 매일 필수 루틴(평일 4개·주말 말해보카)을 다 채우면 달성! (' + RULES_START.slice(5).replace('-','/') + '부터 집계)'
-        : ('이번 달 <b>' + base.passed + '일</b> 중 <b>' + (base.passed - base.missed) + '일</b> 필수 루틴 완료' +
+        : ('이번 달(' + thisM + '월) <b>' + base.passed + '일</b> 중 <b>' + (base.passed - base.missed) + '일</b> 필수 루틴 완료' +
            (base.missed
               ? ' · 미달 ' + base.missed + '일은 엄마 찬스로 면제 (' + base.used + '/' + CHANCE_MAX + ' 사용)'
               : ' · 미달 없이 달성 중') +
@@ -2279,7 +2279,7 @@
     var hb = t.closest('[data-heart]');
     if(!hb) return;
     var ts = todoStore();
-    var k = monthKeyOf(new Date());
+    var k = monthKeyOf(kstNow());
     var used = Math.min(CHANCE_MAX, Math.max(0, ts.chances[k] || 0));
     var idx = parseInt(hb.getAttribute('data-heart'), 10) || 0;
     if(idx < CHANCE_MAX - used){
@@ -2435,14 +2435,19 @@
 
   $('calPrev').addEventListener('click', function(){
     state.month = new Date(state.month.getFullYear(), state.month.getMonth()-1, 1);
-    renderCalendar();
+    renderSummary(); renderCalendar();
   });
   $('calNext').addEventListener('click', function(){
-    var t = new Date();
+    var t = kstNow();
     var next = new Date(state.month.getFullYear(), state.month.getMonth()+1, 1);
-    if(next > new Date(t.getFullYear(), t.getMonth(), 1)) return;
+    if(next > startOfMonth(t)) return;
     state.month = next;
-    renderCalendar();
+    renderSummary(); renderCalendar();
+  });
+  $('calToday').addEventListener('click', function(){
+    state.month = currentMonthStart();
+    renderSummary(); renderCalendar();
+    toast((kstNow().getMonth()+1) + '월로 돌아왔어요 📅');
   });
 
   /* 타이머 */
@@ -2544,8 +2549,9 @@
   /* ══ 오프라인 앱(Service Worker) 등록 ═══════════════════ */
   function registerPWA(){
     if(!('serviceWorker' in navigator)){ renderPwa(); return; }
+    pwaState.hadController = !!navigator.serviceWorker.controller;
     try{
-      navigator.serviceWorker.register('./sw.js').then(function(reg){
+      navigator.serviceWorker.register('./sw.js', { updateViaCache:'none' }).then(function(reg){
         pwaState.reg = reg;
         if(navigator.serviceWorker.controller) pwaState.ready = true;
         renderPwa();
@@ -2555,21 +2561,67 @@
           if(!w) return;
           w.addEventListener('statechange', function(){
             if(w.state === 'installed' && navigator.serviceWorker.controller){
-              toast('새 버전이 준비됐어요. 새로고침하면 적용돼요 ✨');
+              toast('새 버전이 준비됐어요. 잠시 후 자동으로 적용돼요 ✨');
             }
           });
+        });
+        /* 새 버전 확인: 시간마다 한 번 + 화면으로 돌아올 때 */
+        function checkUpdate(){ try{ reg.update(); }catch(e){} }
+        setInterval(checkUpdate, 60 * 60 * 1000);
+        document.addEventListener('visibilitychange', function(){
+          if(document.visibilityState === 'visible') checkUpdate();
         });
       }).catch(function(e){ pwaState.error = String(e); renderPwa(); });
       navigator.serviceWorker.addEventListener('controllerchange', function(){
         pwaState.ready = true; renderPwa();
+        /* 처음 설치가 아니라 ‘새 버전으로 교체’된 경우에는 화면을 한 번 새로 받아 적용한다 */
+        if(pwaState.hadController){
+          try{
+            if(sessionStorage.getItem('seohyeon.swReloaded')) return;
+            sessionStorage.setItem('seohyeon.swReloaded', '1');
+          }catch(e){}
+          location.reload();
+        }
       });
     }catch(e){ pwaState.error = String(e); renderPwa(); }
   }
 
+  /* ══ 날짜·달 자동 갱신 (자정·1일·월요일 감지) ══════════ */
+  var lastClock = null;
+  function clockNow(){
+    var n = kstNow();
+    return { day: ymd(n), month: monthKeyOf(n), week: ymd(weekDates()[0]) };
+  }
+  function rolloverCheck(){
+    var k = clockNow();
+    if(!lastClock){ lastClock = k; return; }
+    if(k.day === lastClock.day){
+      if(k.week !== lastClock.week){          /* 일요일 밤 → 월요일: 도장판·할 일·주간 용돈이 새 주로 */
+        lastClock = k;
+        state.todoDay = dayIdx(kstNow());
+        renderAll();
+      }
+      return;
+    }
+    var monthChanged = k.month !== lastClock.month;
+    var wasCurrent = state.month && monthKeyOf(state.month) === lastClock.month;
+    lastClock = k;
+    state.todoDay = dayIdx(kstNow());
+    if(monthChanged && wasCurrent) state.month = currentMonthStart();   /* 보던 달이 지난달이면 새 달로 */
+    renderAll();
+    loadSheet(false);                       /* 새 날·새 달 기록을 시트에서 다시 불러온다 */
+    if(monthChanged){
+      var mm = kstNow().getMonth() + 1;
+      toast(mm + '월이 시작돼서 달력·도장판·용돈을 새 달로 바꿨어요 🎉');
+    }
+  }
+  setInterval(rolloverCheck, 20000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') rolloverCheck(); });
+  window.addEventListener('focus', rolloverCheck);
+
   /* ══ 시작 ══════════════════════════════════════════════ */
   registerPWA();
   renderPwa();
-  restoreTimer();  /* ══ 시작 ══════════════════════════════════════════════ */
   restoreTimer();
   syncTimerOpt();
   seedDemoTodo();
@@ -2581,6 +2633,7 @@
   }
   activateTab(state.store.ui && state.store.ui.tab ? state.store.ui.tab : 'overview', true);
   renderAll();
+  lastClock = clockNow();
   if(timer.running){
     startTick();                     /* 창을 닫았다 열어도 이어서 계속 센다 */
   } else if(timer.accum > 0 && timer.pausedBy && timer.pausedBy !== 'manual'){
