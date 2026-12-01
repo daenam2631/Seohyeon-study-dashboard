@@ -1261,7 +1261,7 @@
   var DEMO_MODE = /[?&]demo=1/.test(location.search);
   function demoData(){
     var out = { source:'preview', stamps:[true,true,true,true,true,false,false], summary:{}, subjects:[], records:[] };
-    var today = new Date();
+    var today = kstNow();
     var pattern = [ [95,60,80,35], [80,55,70,0], [70,90,60,40], [60,45,75,30], [100,0,50,25], [45,70,40,0], [0,0,0,0] ];
     for(var back=20; back>=0; back--){
       var d = new Date(today.getFullYear(), today.getMonth(), today.getDate()-back);
@@ -2298,7 +2298,7 @@
     if(!DEMO_MODE) return;
     var ts = todoStore();
     if(Object.keys(ts.checks).length || ts.free.length || Object.keys(ts.chances).length) return;
-    var wk = weekDates(), ti = dayIdx(new Date());
+    var wk = weekDates(), ti = dayIdx(kstNow());
     for(var i=0;i<=ti;i++){
       var key = ymd(wk[i]);
       var defs = allTasks(i);
@@ -2307,8 +2307,8 @@
       ts.checks[key] = c;
     }
     ts.free.push({ id:'fdemo1', date: ymd(wk[0]), minutes: 30, content:'수학 오답노트', at:new Date().toISOString() });
-    ts.free.push({ id:'fdemo2', date: ymd(new Date()), minutes: 35, content:'영어 원서 읽기', at:new Date().toISOString() });
-    ts.chances[monthKeyOf(new Date())] = ts.chances[monthKeyOf(new Date())] || 0;
+    ts.free.push({ id:'fdemo2', date: ymd(kstNow()), minutes: 35, content:'영어 원서 읽기', at:new Date().toISOString() });
+    ts.chances[monthKeyOf(kstNow())] = ts.chances[monthKeyOf(kstNow())] || 0;
     saveStore();
   }
 
