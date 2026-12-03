@@ -1940,7 +1940,7 @@
   var DAY_TASKS = [
     [ { id:'word', ic:'🔤', name:'영어 단어 1차시', note:'월요일 · 영어' },
       { id:'step', ic:'🎧', name:'영어 STEP UP 1차시', note:'월요일 · 영어' } ],
-    [],
+    [ { id:'gram', ic:'✍️', name:'문법 1차시', note:'화요일 · 영어', from:'2026-12-01' } ],
     [ { id:'rg',   ic:'📚', name:'리딩게이트 3B 1권', note:'수요일 · 영어' },
       { id:'gram', ic:'✍️', name:'문법 1차시', note:'수요일 · 영어' } ],
     [ { id:'step', ic:'🎧', name:'영어 STEP UP 1차시', note:'목요일 · 영어' } ],
@@ -1964,10 +1964,13 @@
     if(!s.todo.chances || typeof s.todo.chances !== 'object') s.todo.chances = {};
     return s.todo;
   }
-  function taskDefs(di){
-    return { core: (di <= 4 ? CORE_TASKS : WEEKEND_CORE_TASKS), extra: (DAY_TASKS[di] || []) };
+  function taskDefs(di, date){
+    var ex = (DAY_TASKS[di] || []);
+    /* 'from'이 있는 항목은 그날 이후에만 적용한다(규칙을 새로 넣어 지난 날이 소급 채점되지 않게) */
+    if(date) ex = ex.filter(function(t){ return !t.from || String(date) >= t.from; });
+    return { core: (di <= 4 ? CORE_TASKS : WEEKEND_CORE_TASKS), extra: ex };
   }
-  function allTasks(di){ var t = taskDefs(di); return t.core.concat(t.extra); }
+  function allTasks(di, date){ var t = taskDefs(di, date); return t.core.concat(t.extra); }
   function isChecked(date, id){
     var t = todoStore();
     return !!(t.checks[date] && t.checks[date][id]);
@@ -1983,7 +1986,7 @@
   function dayDoneCount(date){
     var d = parseYmd(date);
     if(!d) return 0;
-    var defs = allTasks(dayIdx(d));
+    var defs = allTasks(dayIdx(d), date);
     var n = 0;
     for(var i=0;i<defs.length;i++){ if(isChecked(date, defs[i].id)) n++; }
     return n;
@@ -1991,7 +1994,7 @@
   function dayDone(date){
     var d = parseYmd(date);
     if(!d) return false;
-    var defs = allTasks(dayIdx(d));
+    var defs = allTasks(dayIdx(d), date);
     if(!defs.length) return false;
     for(var i=0;i<defs.length;i++){ if(!isChecked(date, defs[i].id)) return false; }
     return true;
@@ -2070,14 +2073,14 @@
     var sel = clamp(state.todoDay, 0, 6);
     state.todoDay = sel;
     var date = ymd(wk[sel]);
-    var defs = taskDefs(sel);
+    var defs = taskDefs(sel, date);
     var all = defs.core.concat(defs.extra);
 
     /* 요일 탭 */
     var tabs = '';
     for(var i=0;i<7;i++){
       var k = ymd(wk[i]);
-      var tot = allTasks(i).length;
+      var tot = allTasks(i, k).length;
       var dc = dayDoneCount(k);
       var cls = 'ttab' + (tot && dc >= tot ? ' done' : (dc > 0 ? ' part' : '')) + (k === todayYmd() ? ' today' : '');
       tabs += '<button type="button" class="' + cls + '" data-day="' + i + '" aria-pressed="' + (i === sel) + '">' +
@@ -2301,7 +2304,7 @@
     var wk = weekDates(), ti = dayIdx(kstNow());
     for(var i=0;i<=ti;i++){
       var key = ymd(wk[i]);
-      var defs = allTasks(i);
+      var defs = allTasks(i, key);
       var c = {};
       defs.forEach(function(it){ c[it.id] = true; });
       ts.checks[key] = c;
